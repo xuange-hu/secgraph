@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e . pytest
+      - name: pytest
+        run: python -m pytest -q -o addopts=
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . pytest
+      - name: demo contract - text / json / dot / html
+        run: |
+          secgraph demo --dir demo-out --format text > /tmp/text.out
+          secgraph merge demo-out/*.sarif --format json --fail-on none > /tmp/report.json
+          secgraph merge demo-out/*.sarif --format dot --fail-on none > /tmp/report.dot
+          secgraph merge demo-out/*.sarif --format html --fail-on none > /tmp/report.html
+          python - <<'PY'
+          import json
+          d = json.load(open('/tmp/report.json', encoding='utf-8'))
+          assert d['node_count'] >= 3, d
+          assert any(n['confidence'] == 'corroborated' for n in d['nodes']), d
+          assert any(e['kind'] == 'evidence-link' for e in d['edges']), d
+          assert len(d['errors']) == 1, d
+          assert '<svg' in open('/tmp/report.html', encoding='utf-8').read()
+          assert 'digraph secgraph' in open('/tmp/report.dot', encoding='utf-8').read()
+          print('demo contract OK')
+          PY
+
+  badge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . pytest
+      - name: README test-count badge vs pytest
+        run: |
+          collected=$(python -m pytest --collect-only -q -o addopts= 2>/dev/null | grep -oE '[0-9]+ tests? collected' | grep -oE '^[0-9]+' || true)
+          badge=$(grep -oE 'tests-[0-9]+%20passing' README.md | head -1 | grep -oE '[0-9]+' || true)
+          echo "collected=${collected:-NOTHING} badge=${badge:-NONE}"
+          if [ -z "$collected" ]; then
+            echo "::warning::pytest collected nothing - the badge check did not run"
+          elif [ "$collected" != "$badge" ]; then
+            echo "::warning::README badge says $badge but pytest collects $collected"
+          fi

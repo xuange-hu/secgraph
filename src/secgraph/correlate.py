@@ -51,23 +51,28 @@ def build_graph(paths: list[str], line_tolerance: int = 0) -> Graph:
     graph.finding_count = len(findings)
 
     # --- Pass 1: co-location corroboration ---------------------------------
-    # Key includes tolerance bucket so nearby lines can be grouped when the
-    # caller asks for it; default tolerance 0 means exact-line grouping only.
+    # tolerance 0 groups by exact line. With a tolerance, key on path+category
+    # only and chain-merge nearby lines below, so drift between tools
+    # corroborates instead of silently staying split.
     buckets: dict[tuple[str, int, str], list[Finding]] = defaultdict(list)
     for finding in findings:
         path = _clean_path(finding.path)
-        bucket_line = finding.line // (line_tolerance + 1)
-        buckets[(path, bucket_line, finding.category)].append(finding)
+        key_line = finding.line if line_tolerance == 0 else 0
+        buckets[(path, key_line, finding.category)].append(finding)
 
     clustered: list[Finding] = []
     for (path, bucket_line, category), members in sorted(buckets.items()):
-        # Sub-split by exact line when tolerance is active, so a range never
-        # merges two genuinely distinct sites into one node silently.
         if line_tolerance:
-            by_line: dict[int, list[Finding]] = defaultdict(list)
+            members = sorted(members, key=lambda f: f.line)
+            groups: list[list[Finding]] = []
+            current: list[Finding] = []
             for member in members:
-                by_line[member.line].append(member)
-            groups = list(by_line.values())
+                if current and member.line - current[-1].line > line_tolerance:
+                    groups.append(current)
+                    current = []
+                current.append(member)
+            if current:
+                groups.append(current)
         else:
             groups = [members]
 

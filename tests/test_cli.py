@@ -89,3 +89,8 @@ def test_demo_command(tmp_path):
     buf = io.StringIO()
     assert run(_args(["demo", "--dir", str(tmp_path / "d")]), stdout=buf) == 0
     assert "secgraph: cross-tool evidence graph" in buf.getvalue()
+
+
+def test_merge_all_unreadable_inputs_exits_two(tmp_path):
+    rc = run(_args(["merge", str(tmp_path / "missing.sarif")]), stdout=io.StringIO())
+    assert rc == 2

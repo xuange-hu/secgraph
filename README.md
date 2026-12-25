@@ -66,6 +66,7 @@ secgraph merge *.sarif --min-severity critical
 ```
 
 - 解析失败的 SARIF 文件**不会**被静默跳过：进入 `errors`，并在 text/JSON/HTML 里显示。
+- 当所有输入的 SARIF 都无法读取 / 解析时，stderr 打印每条错误并退出 `2`（不会输出一张空图当成功）。
 - 被阈值过滤掉的节点数写入 `suppressed` 字段。
 - 所有抑制决策写进 `notes`，在每个出口可见。"静默即失败"是设计身份。
 

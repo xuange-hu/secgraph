@@ -68,6 +68,10 @@ def run(args: argparse.Namespace, stdout=None) -> int:
         graph = build_graph(paths)
     else:
         graph = build_graph(args.sarif, line_tolerance=args.line_tolerance)
+        if graph.errors and not graph.sources:
+            for error in graph.errors:
+                print(f"secgraph: {error}", file=sys.stderr)
+            return 2
 
     renderer = _RENDERERS[args.format]
     rendered = renderer(graph, args.min_severity, args.only_corroborated)

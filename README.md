@@ -3,7 +3,7 @@
 **一句话：把 N 个安全扫描器的告警合成一张能追溯到原始证据的图——同一处被多个工具同时报出，才是真问题。**
 
 [![CI](https://github.com/xuange-hu/secgraph/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/secgraph/actions/workflows/ci.yml)
-![tests-23 passing](https://img.shields.io/badge/tests-23-brightgreen)
+![tests-23 passing](https://img.shields.io/badge/tests-24-brightgreen)
 ![zero dependencies](https://img.shields.io/badge/dependencies-0-blue)
 
 零依赖 · 标准库实现 · SARIF 2.1.0 输入 · text / JSON / DOT / 自包含 HTML 四种输出。
